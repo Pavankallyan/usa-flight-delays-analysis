@@ -39,8 +39,8 @@ flowchart LR
 ├── Reports/    # MP1 proposal, MP2 questions, MP3 narrative (PDF)
 ├── src/        # analysis.py: reusable delay-analysis helpers
 ├── tests/      # data-validation + analysis unit tests
-├── examples/   # delay_explorer.py: runnable sample summary
-├── Makefile    # setup / test / demo / clean shortcuts
+├── examples/   # delay_explorer.py + airport_report.py: runnable summaries
+├── Makefile    # setup / test / demo / airports / clean shortcuts
 └── *.twbx      # interactive Tableau dashboard
 ```
 
@@ -60,6 +60,16 @@ python examples/delay_explorer.py
 # or: make demo
 ```
 
+Rank origin airports by delay rate (busiest, plus most/least delay-prone
+among the 30 airports with 1,000+ flights in the sample — MCO worst at
+24.8% delayed, DTW best at 14.0%) and see each cause's share of attributed
+delay minutes:
+
+```bash
+python examples/airport_report.py
+# or: make airports
+```
+
 ## Tests and CI
 Data validation tests live in `tests/` and check the bundled 100k-row sample
 (schema, year coverage, delay-cause consistency, route and time fields):
@@ -75,13 +85,14 @@ against the sample (on-time rate 81.5%, cause totals and shares,
 carrier/route/airport stats, yearly trend). 37 tests in total.
 
 CI runs on every push and pull request to `main` (Python 3.11): it
-byte-compiles the tests and runs the full suite.
+byte-compiles `src/`, `examples/`, and `tests/`, then runs the full suite.
 
 ## Make shortcuts
 ```bash
 make setup   # install dependencies
 make test    # run the pytest suite
 make demo    # print the delay summary
+make airports # rank origin airports by delay rate
 make clean   # remove Python caches
 ```
 
