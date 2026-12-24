@@ -159,3 +159,100 @@ def test_operated_excludes_cancelled():
     ])
     assert len(a.operated(frame)) == 1
     assert a.operated(frame)["Cancelled"].eq(0).all()
+
+
+def make_airport_frame(rows):
+    """Frame with the columns airport_stats / delay_cause_shares read."""
+    cols = ["Cancelled", "DelayMinutes", "IsDelayed", "Origin"] + DELAY_CAUSE_COLS
+    return pd.DataFrame(rows, columns=cols)
+
+
+def test_airport_stats_synthetic():
+    frame = make_airport_frame([
+        # Cancelled, DelayMinutes, IsDelayed, Origin, Weather, Carrier, NAS, Security, LateAircraft
+        [0, 20, 1, "ATL", 0, 20, 0, 0, 0],
+        [0, 0, 0, "ATL", 0, 0, 0, 0, 0],
+        [1, None, 0, "ATL", 0, 0, 0, 0, 0],
+        [0, 30, 1, "DFW", 0, 0, 30, 0, 0],
+    ])
+    stats = a.airport_stats(frame)
+    assert list(stats.index) == ["ATL", "DFW"]  # busiest first
+    assert stats.loc["ATL", "flights"] == 3
+    assert stats.loc["ATL", "cancelled_rate"] == pytest.approx(1 / 3)
+    assert stats.loc["ATL", "delayed_rate"] == pytest.approx(0.5)
+    assert stats.loc["ATL", "mean_delay_minutes"] == pytest.approx(10.0)
+
+
+def test_airport_stats_min_flights_filter():
+    frame = make_airport_frame([
+        [0, 0, 0, "ATL", 0, 0, 0, 0, 0],
+        [0, 0, 0, "ATL", 0, 0, 0, 0, 0],
+        [0, 30, 1, "DFW", 0, 0, 30, 0, 0],
+    ])
+    stats = a.airport_stats(frame, min_flights=2)
+    assert list(stats.index) == ["ATL"]
+
+
+def test_airport_stats_rejects_bad_min_flights():
+    frame = make_airport_frame([[0, 0, 0, "ATL", 0, 0, 0, 0, 0]])
+    with pytest.raises(ValueError):
+        a.airport_stats(frame, min_flights=0)
+
+
+def test_airport_stats_all_cancelled_origin_has_nan_delay_rate():
+    frame = make_airport_frame([
+        [1, None, 0, "ATL", 0, 0, 0, 0, 0],
+        [0, 0, 0, "DFW", 0, 0, 0, 0, 0],
+    ])
+    stats = a.airport_stats(frame)
+    assert stats.loc["ATL", "cancelled_rate"] == 1.0
+    assert math.isnan(stats.loc["ATL", "delayed_rate"])
+
+
+def test_airport_stats_real(df):
+    stats = a.airport_stats(df)
+    assert len(stats) == 374  # distinct origins in the sample
+    assert stats["flights"].sum() == 100_000
+    assert stats.index[0] == "ATL"
+    assert stats.loc["ATL", "flights"] == 4988
+    assert stats.loc["ATL", "delayed_rate"] == pytest.approx(0.1618, rel=1e-3)
+    assert stats["flights"].is_monotonic_decreasing
+
+
+def test_airport_stats_real_busy_airports(df):
+    busy = a.airport_stats(df, min_flights=1000)
+    assert len(busy) == 30
+    # Among busy origins, Orlando is the most delay-prone, Detroit the least.
+    assert busy["delayed_rate"].idxmax() == "MCO"
+    assert busy.loc["MCO", "delayed_rate"] == pytest.approx(0.2475, rel=1e-3)
+    assert busy["delayed_rate"].idxmin() == "DTW"
+    assert busy.loc["DTW", "delayed_rate"] == pytest.approx(0.1404, rel=1e-3)
+
+
+def test_delay_cause_shares_synthetic():
+    frame = make_airport_frame([
+        [0, 60, 1, "ATL", 10, 30, 0, 0, 20],
+        [0, 40, 1, "DFW", 0, 10, 30, 0, 0],
+    ])
+    shares = a.delay_cause_shares(frame)
+    assert shares.sum() == pytest.approx(1.0)
+    assert shares["CarrierDelay"] == pytest.approx(0.4)
+    assert shares["NASDelay"] == pytest.approx(0.3)
+    assert shares["LateAircraftDelay"] == pytest.approx(0.2)
+    assert list(shares.index)[0] == "CarrierDelay"  # largest share first
+    assert shares.is_monotonic_decreasing
+
+
+def test_delay_cause_shares_no_attributed_minutes():
+    frame = make_airport_frame([[0, 0, 0, "ATL", 0, 0, 0, 0, 0]])
+    shares = a.delay_cause_shares(frame)
+    assert (shares == 0).all()
+    assert not shares.isna().any()
+
+
+def test_delay_cause_shares_real(df):
+    shares = a.delay_cause_shares(df)
+    assert shares.sum() == pytest.approx(1.0)
+    assert shares["LateAircraftDelay"] == pytest.approx(0.3853, rel=1e-3)
+    assert shares["CarrierDelay"] == pytest.approx(0.3545, rel=1e-3)
+    assert shares["SecurityDelay"] == pytest.approx(0.0020, rel=5e-2)

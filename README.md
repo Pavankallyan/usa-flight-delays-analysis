@@ -27,7 +27,7 @@ Computed from the bundled sample with `src/analysis.py` (`make demo` prints them
 flowchart LR
     ZIP["DataSets/*.zip<br/>100k-row sample"] --> LOAD["src/analysis.load_sample()"]
     LOAD --> HELPERS["analysis helpers<br/>cause totals, carrier/route<br/>stats, trends"]
-    HELPERS --> TESTS["tests/<br/>28 pytest checks"]
+    HELPERS --> TESTS["tests/<br/>37 pytest checks"]
     HELPERS --> DEMO["examples/delay_explorer.py<br/>printed summary"]
     ZIP --> TWBX["Tableau dashboard<br/>*.twbx"]
     ZIP --> PDF["Reports/<br/>MP1 / MP2 / MP3"]
@@ -69,10 +69,10 @@ pip install -r requirements.txt
 python -m pytest tests/ -q
 ```
 
-`tests/test_analysis.py` adds 14 unit tests for `src/analysis.py` — synthetic
+`tests/test_analysis.py` adds 23 unit tests for `src/analysis.py` — synthetic
 frames pin the arithmetic, and real-data checks assert values measured
-against the sample (on-time rate 81.5%, cause totals, carrier/route stats,
-yearly trend). 28 tests in total.
+against the sample (on-time rate 81.5%, cause totals and shares,
+carrier/route/airport stats, yearly trend). 37 tests in total.
 
 CI runs on every push and pull request to `main` (Python 3.11): it
 byte-compiles the tests and runs the full suite.
