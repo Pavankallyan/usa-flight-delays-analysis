@@ -116,3 +116,39 @@ def yearly_trend(df: pd.DataFrame) -> pd.DataFrame:
         }
     )
     return trend.sort_index()
+
+
+def delay_cause_shares(df: pd.DataFrame) -> pd.Series:
+    """Each cause's share of total attributed delay minutes, largest first.
+
+    Shares sum to 1 when any delay minutes are attributed; a frame with no
+    attributed minutes returns all-zero shares instead of NaNs.
+    """
+    totals = delay_cause_totals(df)
+    total = totals.sum()
+    if total == 0:
+        return totals * 0.0
+    return totals / total
+
+
+def airport_stats(df: pd.DataFrame, min_flights: int = 1) -> pd.DataFrame:
+    """Per-origin-airport volume, cancellation rate, delay rate, mean delay.
+
+    Delay rate and mean delay are over operated flights only; rows are
+    sorted by flight count, busiest airport first. ``min_flights`` drops
+    small airports whose rates would be noise (the sample has 374 origins,
+    some with a single flight).
+    """
+    if min_flights < 1:
+        raise ValueError("min_flights must be at least 1")
+    op = operated(df)
+    stats = pd.DataFrame(
+        {
+            "flights": df.groupby("Origin").size(),
+            "cancelled_rate": df.groupby("Origin")["Cancelled"].mean(),
+            "delayed_rate": op.groupby("Origin")["IsDelayed"].mean(),
+            "mean_delay_minutes": op.groupby("Origin")["DelayMinutes"].mean(),
+        }
+    )
+    stats = stats[stats["flights"] >= min_flights]
+    return stats.sort_values("flights", ascending=False)
